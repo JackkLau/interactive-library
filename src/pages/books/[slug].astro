@@ -1,0 +1,11 @@
+---
+import { catalog, renderBook, type Book } from '../../lib/books';
+
+export function getStaticPaths() {
+  return catalog().map(book => ({ params: { slug: book.slug }, props: { book } }));
+}
+interface Props { book: Book }
+return new Response(renderBook(Astro.props.book, Astro.site!, import.meta.env.PROD), {
+  headers: { 'Content-Type': 'text/html; charset=utf-8' },
+});
+---

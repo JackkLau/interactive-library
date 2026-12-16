@@ -1,0 +1,126 @@
+---
+import BookCard from '../components/BookCard.astro';
+import { catalog, library } from '../lib/books';
+import LibraryBig from '@lucide/astro/icons/library-big';
+import Bookmark from '@lucide/astro/icons/bookmark';
+import History from '@lucide/astro/icons/clock-arrow-left';
+import Moon from '@lucide/astro/icons/moon';
+import Sun from '@lucide/astro/icons/sun';
+import Search from '@lucide/astro/icons/search';
+import X from '@lucide/astro/icons/x';
+import List from '@lucide/astro/icons/list';
+import LayoutGrid from '@lucide/astro/icons/layout-grid';
+import ChevronDown from '@lucide/astro/icons/chevron-down';
+import ArrowDownWideNarrow from '@lucide/astro/icons/arrow-down-wide-narrow';
+import SearchX from '@lucide/astro/icons/search-x';
+import '../styles/library.css';
+
+const books = catalog();
+const categories = Array.from(new Set(books.map(b => b.category))).sort((a,b) => a.localeCompare(b, 'zh'));
+const description = '在纸间书屋搜索书名和作者，从全书地图进入章节图解，回到原文细读。';
+const sections = [
+  { key: 'all', label: '书库', Icon: LibraryBig },
+  { key: 'saved', label: '我的收藏', Icon: Bookmark },
+  { key: 'recent', label: '最近阅读', Icon: History },
+];
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>{library} · 交互式图书馆</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href={Astro.site!.href} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={library + ' · 交互式图书馆'} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={Astro.site!.href} />
+    <meta property="og:image" content={new URL('/images/mountains.webp', Astro.site).href} />
+    <script is:inline>
+      try {
+        if (localStorage.getItem('paper.theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <header>
+      <div class="shell topbar flex items-center">
+        <a href="/" class="logo inline-flex items-center"><img src="/favicon.svg" width="39" height="35" alt="" />{library}</a>
+        <nav class="flex items-stretch" aria-label="书架">
+          {sections.map(({ key, label, Icon }) =>
+            <button data-shelf={key} class="inline-flex items-center gap-2" aria-pressed={key === 'all' ? 'true' : 'false'}>
+              <Icon size={18} />{label}
+            </button>
+          )}
+        </nav>
+        <div class="tools flex items-center">
+          <button id="theme" class="icon-btn" aria-label="切换深色模式" title="切换深色模式"><Moon size={21} /><Sun size={21} /></button>
+          <span class="vr"></span>
+          <button id="about">关于书屋</button>
+        </div>
+      </div>
+    </header>
+    <main class="shell">
+      <section class="hero">
+        <div class="intro">
+          <h1>交互式图书馆<span class="seal" aria-hidden="true">纸间</span></h1>
+          <p>从全书地图到章节图解，换一种方式读书。</p>
+        </div>
+        <div class="search flex items-center" role="search">
+          <Search size={22} />
+          <input id="search" class="min-w-0 flex-1" type="search" aria-label="搜索书名或作者"
+            placeholder="搜索书名、作者…" autocomplete="off" enterkeyhint="search" />
+          <kbd aria-hidden="true">/</kbd>
+          <button class="icon-btn" id="clear" hidden aria-label="清空搜索"><X size={18} /></button>
+        </div>
+        <img class="mountains" src="/images/mountains.webp" fetchpriority="high" width="1620" height="663" alt="" />
+      </section>
+      <section class="collection" aria-labelledby="heading">
+        <div class="toolbar flex items-center justify-between">
+          <div class="count flex items-center gap-3" aria-live="polite">
+            <h2 id="heading">全部书籍</h2><span id="total">{books.length} 本</span>
+          </div>
+          <div class="options flex items-center">
+            <label class="choice">
+              <span id="category-text">全部分类</span><ChevronDown size={15} />
+              <select id="category" aria-label="按分类筛选">
+                <option value="">全部分类</option>
+                {categories.map(c => <option value={c}>{c}</option>)}
+              </select>
+            </label>
+            <label class="choice">
+              <ArrowDownWideNarrow size={17} /><span id="sort-text">最新添加</span><ChevronDown size={15} />
+              <select id="sort" aria-label="排序方式">
+                <option value="new">最新添加</option>
+                <option value="old">最早添加</option>
+                <option value="name">书名排序</option>
+              </select>
+            </label>
+            <span class="vr"></span>
+            <div class="views flex" role="group" aria-label="展示方式">
+              <button class="icon-btn" data-view="list" title="列表视图" aria-label="列表视图" aria-pressed="true"><List size={19} /></button>
+              <button class="icon-btn" data-view="grid" title="网格视图" aria-label="网格视图" aria-pressed="false"><LayoutGrid size={17} /></button>
+            </div>
+          </div>
+        </div>
+        <div id="books" data-view="list">
+          {books.map((book, i) => <BookCard book={book} first={i===0} />)}
+        </div>
+        <div id="empty" hidden={books.length > 0} class="text-center">
+          <SearchX size={34} /><h3>书屋还没有藏书</h3><button id="reset" hidden>查看全部书籍</button>
+        </div>
+      </section>
+    </main>
+    <footer class="shell flex items-center justify-between">
+      <span>© {new Date().getFullYear()} {library}</span><button id="top">回到顶部 ↑</button>
+    </footer>
+    <dialog id="info" aria-labelledby="info-title">
+      <div class="flex items-center justify-between"><h2 id="info-title">关于{library}</h2><button class="icon-btn" aria-label="关闭"><X size={20} /></button></div>
+      <p>这里收藏可以在浏览器中探索的交互书籍。点击封面打开一本书，或从章节目录直接进入感兴趣的章节。</p>
+      <p>按 <kbd>/</kbd> 搜索书名或作者。收藏和最近阅读保存在当前浏览器中。</p>
+    </dialog>
+    <script src="../scripts/library.ts"></script>
+  </body>
+</html>

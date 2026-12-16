@@ -1,0 +1,55 @@
+---
+import Bookmark from '@lucide/astro/icons/bookmark';
+import BookOpen from '@lucide/astro/icons/book-open';
+import List from '@lucide/astro/icons/list';
+import X from '@lucide/astro/icons/x';
+import type { Book } from '../lib/books';
+
+interface Props { book: Book; first: boolean }
+const { book, first } = Astro.props;
+const { title, href, author, translator, chapters } = book;
+---
+<article class="book" data-id={book.slug} data-title={title} data-category={book.category}
+  data-search={[title, author, translator, book.aliases].join(' ')}>
+  <a href={href} class="jacket" aria-label={`阅读《${title}》`}>
+    <span class="binding">
+      <img src={book.cover} width="160" height="240" loading={first ? 'eager' : 'lazy'}
+        alt={`《${title}》封面`} />
+    </span>
+  </a>
+  <div class="details min-w-0">
+    <div class="tags flex items-center gap-2">
+      <span>{book.category}</span>
+      {book.format && <span>{book.format}</span>}
+    </div>
+    <h3><a href={href}>{title}</a></h3>
+    {(author || translator) && <p class="byline">
+      {author && <span>{author} 著</span>}{translator && <span>{translator} 译</span>}
+    </p>}
+    <p class="summary">{book.description}</p>
+    <div class="actions flex items-center">
+      <a href={href} class="read inline-flex items-center justify-center"><BookOpen size={18} />开始阅读</a>
+      {chapters.length > 0 && <button class="browse inline-flex items-center justify-center" aria-haspopup="dialog" aria-label={`《${title}》章节目录`}>
+        <List size={17} />章节目录
+      </button>}
+      <button class="save inline-flex items-center justify-center" aria-label={`收藏《${title}》`} aria-pressed="false">
+        <Bookmark size={20} />
+      </button>
+    </div>
+  </div>
+  {chapters.length > 0 && <dialog aria-label={`《${title}》章节目录`} class="chapters">
+    <div class="dialog-title flex justify-between items-center">
+      <h4>{title}</h4><button class="icon-btn close" aria-label="关闭目录"><X size={20}/></button>
+    </div>
+    <p>章节目录 · 共 {chapters.length} 章</p>
+    <Fragment set:html={book.illustrations} />
+    <div class={book.illustrations ? 'paths grid grid-cols-3' : 'chapter-list'}>
+      {chapters.map((name, i) => <a href={href + '#chapter/' + (i+1)} aria-label={`第${i+1}章 ${name}`}>
+        {book.illustrations ? <svg viewBox="0 0 160 109" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <use href={'#b' + (i+1)} />
+        </svg> : <span>第 {i+1} 章</span>}
+        {name}
+      </a>)}
+    </div>
+  </dialog>}
+</article>
