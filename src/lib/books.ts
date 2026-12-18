@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, parse } from 'node:path';
-import { load } from 'cheerio';
+import { load, type CheerioAPI } from 'cheerio';
 import { editions } from './editions.ts';
 
 export const library = '纸间书屋';
@@ -8,14 +8,37 @@ const shortTitles = ['工作伦理', '消费美学', '福利国家', '底层阶�
 const clean = (value: string) => value.replace(/\s+/g, ' ').trim();
 const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
   .replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-const trimTitle = (s: string) => clean(s).replace(/\s*[-·丨｜|—_]+\s*(全书图解|全本互动阅读|交互式阅读|交互图解|互动阅读)\s*$/, '');
+const trimTitle = (s: string) => clean(s).replace(/\s*[-·丨｜|—_]+\s*(全书图解|全[本文]互动阅读|交互式阅读|交互图解|互动阅读)\s*$/, '');
+
+// Read only the JSON chapter list from the offline reader, never execute uploaded JS.
+function transcriptIndex($: CheerioAPI) {
+  const texts = $('#transcript details pre[id^="text"]');
+  if (!texts.length || !$('.mast .brand').length) return;
+  const script = $('body > script:not([type])').last().text();
+  const data = script.match(/\bCH\s*=\s*(\[[\s\S]*?\])\s*,\s*BIO\s*=/)?.[1];
+  if (!data || !script.includes('function run(action)')) return;
+  try {
+    const rows = JSON.parse(data);
+    if (!Array.isArray(rows) || rows.length !== texts.length ||
+      !rows.every((row, i) => row?.n === i + 1 && typeof row.title === 'string' &&
+        typeof row.label === 'string' && texts.eq(i).attr('id') === 'text' + row.n)) return;
+    return {
+      titles: rows.map(row => String(row.title)),
+      labels: rows.map(row => String(row.label)),
+      preface: $('#transcript details summary').first().text().trim() === '序',
+    };
+  } catch {
+    // An unfamiliar reader can still be opened from its cover.
+    return;
+  }
+}
 
 function describe(path: string) {
   const { name } = parse(path);
   const $ = load(readFileSync(path, 'utf8'));
   const meta = (key: string) => clean($(`meta[name="${key}"],meta[property="${key}"]`).first().attr('content') || '');
   const edition = Object.hasOwn(editions, name) ? editions[name] : undefined;
-  const byline = clean($('.kicker, header .brand small').first().text());
+  const byline = clean($('.kicker, header .brand small, header .mast .brand span').first().text());
   const author = meta('author') || meta('book:author') || clean($('[rel="author"], .author').first().text()) ||
     byline.match(/^(.{1,50}?)\s*著(?:\s|$)/)?.[1] || '';
   const titleFromHead = trimTitle($('head title').first().text());
@@ -37,7 +60,8 @@ function describe(path: string) {
   const cover = /^(https?:\/\/|\/(?!\/)|data:image\/(png|jpe?g|webp|avif|gif);base64,)/i.test(image) ? image : fallback;
   const illustrated = edition?.slug === 'work-consumerism-and-the-new-poor' && !!$('#bundle').length;
   const novel = edition?.slug === 'tian-mu-hong-chen' && !!$('#data[type="application/json"]').length;
-  let chapters = illustrated ? shortTitles : [];
+  const transcript = transcriptIndex($);
+  let chapters = illustrated ? shortTitles : transcript?.titles || [];
   if (novel) {
     const { C, S } = JSON.parse($('#data').text());
     chapters = C.slice(1).map((c: { ids: number[] }) => S[c.ids[0]].title);
@@ -45,10 +69,10 @@ function describe(path: string) {
   return {
     path, slug, href, title, author, translator, description, category, cover,
     generated: cover === fallback, lang: $('html').attr('lang') || 'zh-CN',
-    added: Date.parse(meta('book:added')) || statSync(path).mtimeMs,
+    added: Date.parse(meta('book:added') || edition?.added || '') || statSync(path).mtimeMs,
     aliases: meta('book:aliases') || edition?.aliases || '',
     format: meta('book:format') || edition?.format, isbn: meta('book:isbn') || edition?.isbn,
-    chapters, novel,
+    chapters, novel, chapterLabels: transcript?.labels, hasPreface: transcript?.preface,
     illustrations: illustrated ? $('body > svg').first().prop('outerHTML') || '' : '',
   };
 }
@@ -125,11 +149,29 @@ export function renderBook(book: Book, site: URL, publishing = false): string {
   }
 
   const back = '<a id="paper-home" href="/" aria-label="返回书库"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>书库</a>';
-  const nav = $('header .bar .brand, header .headin .brand').first();
+  const nav = $('header .bar .brand, header .headin .brand, header .mast .brand').first();
   if (book.chapters.length && nav.length) {
     nav.wrap('<div class="paper-brand"></div>');
     nav.parent().prepend(back);
-    if (book.novel) {
+    if (book.chapterLabels) {
+      // Use the same actions as the reader's own table of contents.
+      nav.parent().find('#paper-home').attr('referrerpolicy', 'same-origin');
+      $('body').append(`<script>(() => {
+        const match = /^#chapter[/]([0-9]+)$/.exec(location.hash);
+        if (match && +match[1] >= 1 && +match[1] <= ${book.chapters.length}) {
+          run('ch:' + match[1]);
+        } else if (${book.hasPreface} && location.hash === '#preface') {
+          run('preface');
+        } else return;
+        history.replaceState(history.state, '', location.pathname + location.search);
+      })()</script>`);
+      head.append(`<style>
+        .mast #nav{position:static;transform:none;align-self:stretch}
+        @media(max-width:1250px){.mast .brand span{display:none}}
+        @media(max-width:980px) and (min-width:801px),(max-width:450px){.mast .brand svg{display:none}}
+        @media(max-width:360px){.mast #paper-home{font-size:0;gap:0}}
+      </style>`);
+    } else if (book.novel) {
       // Reuse the reader's own table of contents, including its progress handling.
       $('body').append(`<script>(() => {
         const match = /^#chapter[/]([0-9]+)$/.exec(location.hash);

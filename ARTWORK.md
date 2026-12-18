@@ -1,5 +1,11 @@
 # 图像来源
 
+## 《背叛》和《遥远的救世主》
+
+[背叛](public/images/bei-pan.webp) 和 [遥远的救世主](public/images/yao-yuan-de-jiu-shi-zhu.webp) 的书架封面取自各书全文互动版 HTML 内嵌的首章插画（`--Phero`）。选取人物所在的竖幅区域，配上竖排书名与作者名，导出为 546 × 819 的 WebP。书内保留原始横幅。
+
+## 首页与首批藏书
+
 下列三张图用内置 ImageGen 生成，用 Sharp 转为 WebP 存在项目中。两张封面是书屋的原创展示图，与出版社版本的封面无关。章节目录的六幅小图来自所提供的《工作、消费主义和新穷人》HTML。
 
 ## [首页书卷](public/images/mountains.webp)

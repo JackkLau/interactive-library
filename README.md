@@ -47,7 +47,7 @@ npm run preview
 
 封面可通过 `book:cover`、`og:image`、`twitter:image` 或 `<img data-cover>` 指定。支持站点根路径、完整 HTTP(S) 地址或内嵌 PNG、JPEG、WebP、AVIF、GIF 的 base64 图片。若希望分享平台也能获取封面，请使用可公开访问的图片地址。默认排序参考文件修改时间，如要固定入库日期可填写 `book:added`。
 
-两本样书的定制封面、简介和分类保存在 [editions.ts](src/lib/editions.ts)。两种原生阅读器的章节目录接入在 [books.ts](src/lib/books.ts)。普通新书可直接打开并保留内部交互。若要从书库直接跳到某种新阅读器的特定章节，需要它提供对应的目录和跳转规则。
+已收录书籍的定制封面、简介、分类和入库日期保存在 [editions.ts](src/lib/editions.ts)。[books.ts](src/lib/books.ts) 负责把书内目录接到书架。《背叛》和《遥远的救世主》使用内嵌全文版，书架按原书目录显示章节和卷首、尾声。普通新书可直接打开并保留内部交互。若要从书库直接跳到某种新阅读器的特定章节，需要它提供对应的目录和跳转规则。
 
 ## 正式发布
 

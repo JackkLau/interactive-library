@@ -96,3 +96,29 @@ test('novel keeps its images, source text and reader while exposing chapter link
   assert.ok(rendered.includes('href="https://library.test/books/tian-mu-hong-chen/"'));
   assert.ok(rendered.includes('aria-label="返回书库"'));
 });
+
+test('offline novels keep all text, artwork and original controls with chapter links', () => {
+  for (const [slug, title, count, last, preface] of [
+    ['bei-pan', '背叛', 15, '两份空白的决定书', false],
+    ['yao-yuan-de-jiu-shi-zhu', '遥远的救世主', 46, '隔窗相送', true],
+  ]) {
+    const book = catalog().find(b => b.slug === slug);
+    assert.equal(book.title, title);
+    assert.equal(book.author, '豆豆');
+    assert.equal(book.category, '长篇小说');
+    assert.equal(book.chapters.length, count);
+    assert.equal(book.chapters.at(-1), last);
+    assert.equal(book.hasPreface, preface);
+    assert.equal(book.chapterLabels.at(-1), preface ? '尾声' : '第十五章');
+    const original = load(readFileSync(book.path, 'utf8'));
+    const $ = load(renderBook(book, site, true));
+    assert.equal($('#transcript pre').length, count + Number(preface));
+    assert.ok($('#transcript').text() === original('#transcript').text());
+    assert.ok($('style').first().text() === original('style').first().text());
+    assert.ok($('body script').first().text() === original('body script').first().text());
+    assert.equal($('header #paper-home[href="/"]').length, 1);
+    assert.equal($('link[rel=canonical]').attr('href'), site.origin + book.href);
+    assert.equal($('meta[property="og:image"]').attr('content'), site.origin + book.cover);
+    assert.ok(readFileSync(join('public', book.cover)).length > 0);
+  }
+});
